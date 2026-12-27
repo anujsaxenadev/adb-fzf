@@ -94,7 +94,7 @@ class CliIntegrationTests(unittest.TestCase):
     def test_help(self):
         result = self.run_cli("--help")
         self.assertEqual(result.returncode, 0)
-        for command in ("device", "app", "debug", "file", "util", "raw"):
+        for command in ("device", "app", "debug", "file", "util", "mirror", "raw"):
             self.assertIn(command, result.stdout)
 
     def test_no_arguments_prints_help_when_not_interactive(self):
@@ -195,6 +195,52 @@ class CliIntegrationTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("-s emulator-5554 shell echo hi", self.logged_adb())
+
+    def test_mirror_pipes_adb_stream_to_ffplay(self):
+        fake_ffplay = os.path.join(self.bin_dir, "ffplay")
+        player_log = os.path.join(self.tmp, "player.log")
+        stream_out = os.path.join(self.tmp, "stream.bin")
+        with open(fake_ffplay, "w") as handle:
+            handle.write(
+                "#!/bin/sh\necho \"$@\" > \"$FAKE_PLAYER_LOG\"\n"
+                "cat > \"$FAKE_STREAM_OUT\"\n"
+            )
+        os.chmod(fake_ffplay, os.stat(fake_ffplay).st_mode | stat.S_IEXEC)
+        env = dict(self.env)
+        env["FAKE_PLAYER_LOG"] = player_log
+        env["FAKE_STREAM_OUT"] = stream_out
+        result = subprocess.run(
+            [sys.executable, SCRIPT, "--device", "emulator-5554", "mirror"],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            encoding="utf-8",
+            cwd=self.tmp,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            "-s emulator-5554 exec-out screenrecord --bit-rate=16m --output-format=h264 -",
+            self.logged_adb(),
+        )
+        with open(stream_out) as handle:
+            self.assertEqual(handle.read(), "ok\n")
+        with open(player_log) as handle:
+            self.assertEqual(
+                handle.read().strip(),
+                "-framerate 120 -probesize 64 -loglevel panic -sync video -",
+            )
+
+    def test_mirror_custom_bit_rate_and_player(self):
+        result = self.run_cli(
+            "--device", "emulator-5554", "mirror", "--bit-rate", "8m", "--player", "cat"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("ok", result.stdout)
+        self.assertIn(
+            "-s emulator-5554 exec-out screenrecord --bit-rate=8m --output-format=h264 -",
+            self.logged_adb(),
+        )
 
     def test_util_copy_uses_clipboard(self):
         fake_pbcopy = os.path.join(self.bin_dir, "pbcopy")

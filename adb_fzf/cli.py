@@ -28,6 +28,7 @@ examples:
   adb-fzf app pull-apk com.example.app ./apks
   adb-fzf debug logcat             pick an app, stream its logcat
   adb-fzf debug screenshot shot.png
+  adb-fzf mirror                   mirror the screen live with ffplay
   adb-fzf util dark-mode toggle
   adb-fzf raw shell getprop ro.product.model
 """

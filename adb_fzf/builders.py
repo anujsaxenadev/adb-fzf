@@ -157,6 +157,19 @@ def build_screenrecord(remote_path, seconds=10):
     ]
 
 
+DEFAULT_MIRROR_BIT_RATE = "16m"
+
+
+def build_screenrecord_stream(bit_rate=DEFAULT_MIRROR_BIT_RATE):
+    """Stream the screen as raw H.264 on stdout for live mirroring."""
+    return [
+        "exec-out", "screenrecord",
+        "--bit-rate={}".format(bit_rate),
+        "--output-format=h264",
+        "-",
+    ]
+
+
 # Characters that need a backslash for the device shell.
 _SHELL_SPECIAL = set("\\\"'`$&|;<>()*?[]{}~!#")
 

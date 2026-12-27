@@ -3,6 +3,7 @@ import unittest
 from adb_fzf.adapters.adb import AdbClient
 from adb_fzf.adapters.clipboard import Clipboard
 from adb_fzf.adapters.fzf import FzfUI, NonInteractiveUI
+from adb_fzf.adapters.player import DEFAULT_FFPLAY_ARGS, VideoPlayer
 from adb_fzf.adapters.process import RunResult
 from adb_fzf.errors import (
     AdbError,
@@ -10,6 +11,7 @@ from adb_fzf.errors import (
     MissingBinaryError,
     SelectionCancelled,
     SelectionError,
+    UsageError,
 )
 
 
@@ -81,6 +83,39 @@ class AdbClientTests(unittest.TestCase):
             client.devices()
         self.assertIn("cannot connect to daemon", ctx.exception.hint)
 
+    def test_stream_pipes_command_to_player(self):
+        seen = []
+
+        def streamer(source_cmd, player_cmd):
+            seen.append((source_cmd, player_cmd))
+            return "pipeline-result"
+
+        client = AdbClient(runner=RecordingRunner(), streamer=streamer)
+        result = client.stream(
+            ["exec-out", "screenrecord", "--output-format=h264", "-"],
+            ["ffplay", "-"],
+            serial="ABC",
+        )
+        self.assertEqual(result, "pipeline-result")
+        self.assertEqual(
+            seen,
+            [
+                (
+                    ["adb", "-s", "ABC", "exec-out", "screenrecord", "--output-format=h264", "-"],
+                    ["ffplay", "-"],
+                )
+            ],
+        )
+
+    def test_stream_wraps_start_error(self):
+        def streamer(source_cmd, player_cmd):
+            raise OSError("exec format error")
+
+        client = AdbClient(runner=RecordingRunner(), streamer=streamer)
+        with self.assertRaises(AdbFzfError) as ctx:
+            client.stream(["exec-out", "screenrecord"], ["ffplay"])
+        self.assertIn("exec format error", ctx.exception.hint)
+
     def test_binary_and_capture_flags_are_forwarded(self):
         runner = RecordingRunner(RunResult(0, b"png", ""))
         client = AdbClient(runner=runner)
@@ -90,6 +125,72 @@ class AdbClientTests(unittest.TestCase):
 
         client.run(["logcat"], capture=False, check=False)
         self.assertFalse(runner.calls[1]["capture"])
+
+
+class VideoPlayerTests(unittest.TestCase):
+    def test_default_uses_ffplay_from_path(self):
+        player = VideoPlayer(which=lambda name: "/opt/bin/ffplay" if name == "ffplay" else None)
+        self.assertEqual(player.command(), ["/opt/bin/ffplay"] + list(DEFAULT_FFPLAY_ARGS))
+        self.assertEqual(
+            player.command()[1:],
+            ["-framerate", "120", "-probesize", "64", "-loglevel", "panic", "-sync", "video", "-"],
+        )
+
+    def test_default_falls_back_to_bundled_ffplay(self):
+        player = VideoPlayer(
+            which=lambda name: None,
+            bundled_path="/repo/ffplay",
+            executable_check=lambda path: path == "/repo/ffplay",
+        )
+        self.assertEqual(player.command(), ["/repo/ffplay"] + list(DEFAULT_FFPLAY_ARGS))
+
+    def test_missing_player_raises(self):
+        player = VideoPlayer(
+            which=lambda name: None,
+            bundled_path="/repo/ffplay",
+            executable_check=lambda path: False,
+        )
+        with self.assertRaises(MissingBinaryError) as ctx:
+            player.command()
+        self.assertIn("ffplay", ctx.exception.message)
+        self.assertIn("--player", ctx.exception.hint)
+
+    def test_custom_player_appends_stdin_dash(self):
+        player = VideoPlayer(
+            which=lambda name: "/usr/bin/mpv" if name == "mpv" else None,
+            bundled_path=None,
+        )
+        self.assertEqual(player.command("mpv --no-cache"), ["/usr/bin/mpv", "--no-cache", "-"])
+
+    def test_custom_player_keeps_explicit_dash(self):
+        player = VideoPlayer(
+            which=lambda name: "/usr/bin/mpv" if name == "mpv" else None,
+            bundled_path=None,
+        )
+        self.assertEqual(player.command("mpv --no-cache -"), ["/usr/bin/mpv", "--no-cache", "-"])
+
+    def test_custom_player_splits_quoted_arguments(self):
+        player = VideoPlayer(
+            which=lambda name: "/usr/bin/ffplay" if name == "ffplay" else None,
+            bundled_path=None,
+        )
+        self.assertEqual(
+            player.command('ffplay -window_title "My Phone"'),
+            ["/usr/bin/ffplay", "-window_title", "My Phone", "-"],
+        )
+
+    def test_custom_player_missing_binary(self):
+        player = VideoPlayer(which=lambda name: None, bundled_path=None)
+        with self.assertRaises(MissingBinaryError):
+            player.command("mpv -")
+
+    def test_custom_player_empty_or_invalid(self):
+        player = VideoPlayer(which=lambda name: "/usr/bin/mpv", bundled_path=None)
+        for value in ("", "   "):
+            with self.assertRaises(UsageError):
+                player.command(value)
+        with self.assertRaises(UsageError):
+            player.command('mpv "unclosed')
 
 
 class FzfUiTests(unittest.TestCase):

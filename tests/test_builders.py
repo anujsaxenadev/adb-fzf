@@ -91,6 +91,16 @@ class DebugBuilderTests(unittest.TestCase):
             ["shell", "screenrecord", "--time-limit", "5", "/sdcard/x.mp4"],
         )
 
+    def test_screenrecord_stream(self):
+        self.assertEqual(
+            builders.build_screenrecord_stream(),
+            ["exec-out", "screenrecord", "--bit-rate=16m", "--output-format=h264", "-"],
+        )
+        self.assertEqual(
+            builders.build_screenrecord_stream("8m"),
+            ["exec-out", "screenrecord", "--bit-rate=8m", "--output-format=h264", "-"],
+        )
+
     def test_escape_input_text(self):
         self.assertEqual(builders.escape_input_text("hello world"), "hello%sworld")
         self.assertEqual(builders.escape_input_text("a&b;c"), "a\\&b\\;c")

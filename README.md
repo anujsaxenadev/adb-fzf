@@ -1,7 +1,7 @@
 # adb-fzf
 
 An interactive, all-in-one ADB helper CLI with fuzzy finding.
-It keeps the original `adb-fzf.sh` device-picking behavior and adds device management, app lifecycle, debugging, media, file, and utility commands.
+It keeps the original `adb-fzf.sh` device-picking behavior and adds device management, app lifecycle, debugging, live screen mirroring, media, file, and utility commands.
 
 It uses only the Python 3 standard library. There are no heavy runtime dependencies.
 
@@ -10,8 +10,9 @@ It uses only the Python 3 standard library. There are no heavy runtime dependenc
 - Python 3.8 or newer
 - `adb` from [Android platform-tools](https://developer.android.com/tools/releases/platform-tools)
 - `fzf` for interactive pickers (optional when you pass values as arguments)
+- For `mirror`: `ffplay` from [FFmpeg](https://ffmpeg.org/), or another video player passed with `--player`. A macOS `ffplay` binary is bundled in this repo as a fallback.
 
-If `adb` or `fzf` is missing, the tool stops with a clear error and a hint.
+If `adb`, `fzf`, or the mirror player is missing, the tool stops with a clear error and a hint.
 
 ## Installation
 
@@ -38,7 +39,7 @@ Then run `adb-fzf` from any folder. The script finds its package through the sym
 
 Make sure `adb` is on your `PATH` and install `fzf` for interactive pickers (for example `brew install fzf` or `apt install fzf`).
 
-The old `adb-fzf.sh` still works as a wrapper for raw adb commands.
+The old `adb-fzf.sh` still works as a wrapper for raw adb commands. Use `adb-fzf mirror` for the old ADBMirror behavior.
 
 ## Usage
 
@@ -50,7 +51,7 @@ adb-fzf <command> --help
 
 ### Zero-argument interactive mode
 
-Run `adb-fzf` with no arguments to open an `fzf` menu that lists all commands: `device`, `app`, `debug`, `file`, `util`, and `raw`. Pick a command, then pick an action. If the action needs a value (a device serial, a package name, a state, and so on), the tool asks for it, or shows an `fzf` picker for fixed choices. The chosen command then runs as if you typed it.
+Run `adb-fzf` with no arguments to open an `fzf` menu that lists all commands: `device`, `app`, `debug`, `file`, `util`, `mirror`, and `raw`. Pick a command, then pick an action. If the action needs a value (a device serial, a package name, a state, and so on), the tool asks for it, or shows an `fzf` picker for fixed choices. The chosen command then runs as if you typed it.
 
 Fallbacks when a menu cannot be shown:
 
@@ -71,6 +72,7 @@ Fallbacks when a menu cannot be shown:
 | Pull an APK | `adb-fzf app pull-apk com.example.app ./apks` |
 | Stream app logcat | `adb-fzf debug logcat com.example.app` |
 | Screenshot | `adb-fzf debug screenshot shot.png` |
+| Mirror screen live | `adb-fzf mirror` |
 | Push a file | `adb-fzf file push ./local.txt` |
 | Toggle dark mode | `adb-fzf util dark-mode toggle` |
 | Raw adb command | `adb-fzf raw shell getprop ro.product.model` |
@@ -136,6 +138,19 @@ adb-fzf debug activity                     # current foreground activity
 
 Screenshots and recordings are saved in the current directory or at the given path.
 
+### Live screen mirroring
+
+`mirror` replaces the standalone ADBMirror repo. It streams the device screen as H.264 and plays it live:
+
+```bash
+adb-fzf mirror                              # use ffplay with a 16m bit rate
+adb-fzf --device emulator-5554 mirror       # skip the device picker
+adb-fzf mirror --bit-rate 8m                # change the stream quality
+adb-fzf mirror --player "mpv --no-cache -"  # use a custom player
+```
+
+It runs `adb exec-out screenrecord --bit-rate=16m --output-format=h264 -` and pipes the stream to `ffplay -framerate 120 -probesize 64 -loglevel panic -sync video -`. When several devices are connected, the device picker shows first. Close the player window or press Ctrl+C to stop. The stream goes to the player's stdin as `-` (added for you when missing). The bundled `./ffplay` is a macOS x86_64 binary from FFmpeg and is used only when `ffplay` is not on your `PATH`.
+
 ### Files and utilities
 
 ```bash
@@ -177,6 +192,7 @@ adb-fzf --device emulator-5554 debug activity
 ```text
 adb-fzf                     # executable entry point
 adb-fzf.sh                  # compatibility wrapper for raw adb args
+ffplay                      # bundled macOS ffplay fallback for mirroring
 adb_fzf/
   cli.py                    # CLI layer: argparse, wiring, error reporting
   menu.py                   # default interactive menu (fzf or numbered)
@@ -189,6 +205,8 @@ adb_fzf/
     adb.py                  # ADB execution adapter
     fzf.py                  # fzf UI wrapper + non-interactive UI
     clipboard.py            # clipboard adapter (pbcopy, wl-copy, xclip, xsel)
+    player.py               # video player command (ffplay or custom)
+    stream.py               # pipe a source process into the player
   parsers/
     devices.py              # adb devices
     packages.py             # packages, APK paths, runtime permissions
@@ -198,6 +216,7 @@ adb_fzf/
     devices.py              # device management
     apps.py                 # app lifecycle
     debug.py                # debugging and media
+    mirror.py               # live screen mirroring
     files.py                # file push/pull
     utils.py                # toggles and clipboard
     raw.py                  # raw adb passthrough
