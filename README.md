@@ -1,5 +1,13 @@
 # adb-fzf
 
+![Python](https://img.shields.io/badge/Python-3.8%2B-3776AB?logo=python&logoColor=white)
+![Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-brightgreen)
+![Tests](https://img.shields.io/badge/tests-131%20passing-brightgreen)
+![Version](https://img.shields.io/badge/version-1.0.0-blue)
+![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey)
+
+![adb-fzf](fzf.jpg)
+
 An interactive, all-in-one ADB helper CLI with fuzzy finding.
 It keeps the original `adb-fzf.sh` device-picking behavior and adds device management, app lifecycle, debugging, live screen mirroring, media, file, and utility commands.
 
