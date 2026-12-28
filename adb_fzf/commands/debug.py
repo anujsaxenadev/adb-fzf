@@ -62,6 +62,13 @@ def _logcat(ctx, args):
             "{} is not running.".format(package),
             hint="Start the app first, then run logcat again.",
         )
+    if ctx.dry_run:
+        ctx.adb.run(
+            builders.build_logcat_pid(pid), serial=serial,
+            capture=False, check=False,
+        )
+        ctx.out("Dry run: logcat not started.")
+        return 0
     ctx.out("Showing logcat for {} (PID {}). Press Ctrl+C to stop.".format(package, pid))
     ctx.adb.run(
         builders.build_logcat_pid(pid), serial=serial, capture=False, check=False
@@ -72,6 +79,10 @@ def _logcat(ctx, args):
 def _screenshot(ctx, args):
     serial = ctx.resolve_device()
     path = args.file or "screenshot-{}.png".format(_timestamp())
+    if ctx.dry_run:
+        ctx.adb.run(builders.build_screencap(), serial=serial, binary=True)
+        ctx.out("Dry run: screenshot not written.")
+        return 0
     result = ctx.adb.run(builders.build_screencap(), serial=serial, binary=True)
     data = result.stdout
     if isinstance(data, str):
@@ -93,6 +104,15 @@ def _record(ctx, args):
     serial = ctx.resolve_device()
     path = args.file or "recording-{}.mp4".format(_timestamp())
     remote = "/sdcard/adb-fzf-screenrecord.mp4"
+    if ctx.dry_run:
+        ctx.adb.run(
+            builders.build_screenrecord(remote, args.seconds),
+            serial=serial,
+        )
+        ctx.adb.run(builders.build_pull(remote, path), serial=serial)
+        ctx.adb.shell("rm", "-f", remote, serial=serial, check=False)
+        ctx.out("Dry run: recording not created.")
+        return 0
     result = ctx.adb.run(
         builders.build_screenrecord(remote, args.seconds),
         serial=serial, check=False,
@@ -131,6 +151,10 @@ def _open(ctx, args):
 
 def _activity(ctx, args):
     serial = ctx.resolve_device()
+    if ctx.dry_run:
+        ctx.adb.run(builders.build_foreground_activity(), serial=serial)
+        ctx.out("Dry run: foreground activity not queried.")
+        return 0
     output = ctx.adb.run(builders.build_foreground_activity(), serial=serial).stdout
     activity = parse_foreground_activity(output)
     if not activity:

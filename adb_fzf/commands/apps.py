@@ -164,6 +164,11 @@ def _install(ctx, args):
 def _uninstall(ctx, args):
     serial = ctx.resolve_device()
     package = _resolve_package(ctx, serial, args.package)
+    if not ctx.confirm_destructive(
+        "uninstall {} and remove its data".format(package)
+    ):
+        ctx.out("Cancelled.")
+        return 1
     result = ctx.adb.run(builders.build_uninstall(package), serial=serial, check=False)
     ctx.out(_expect_success(result, "uninstall", package))
     return 0
@@ -172,6 +177,11 @@ def _uninstall(ctx, args):
 def _clear(ctx, args):
     serial = ctx.resolve_device()
     package = _resolve_package(ctx, serial, args.package)
+    if not ctx.confirm_destructive(
+        "clear all data for {}".format(package)
+    ):
+        ctx.out("Cancelled.")
+        return 1
     result = ctx.adb.run(builders.build_clear(package), serial=serial, check=False)
     ctx.out(_expect_success(result, "clear data for", package))
     return 0
@@ -251,12 +261,17 @@ def _pull_apk(ctx, args):
             "Could not find APK path for {}.".format(package),
             hint="The package may be uninstalled or not readable.",
         )
-    try:
-        os.makedirs(args.dest, exist_ok=True)
-    except OSError as exc:
-        raise UsageError("Cannot create destination {}: {}".format(args.dest, exc))
+    if not ctx.dry_run:
+        try:
+            os.makedirs(args.dest, exist_ok=True)
+        except OSError as exc:
+            raise UsageError("Cannot create destination {}: {}".format(args.dest, exc))
     for remote in paths:
         local = os.path.join(args.dest, "{}-{}".format(package, os.path.basename(remote)))
-        ctx.adb.run(builders.build_pull(remote, local), serial=serial)
-        ctx.out("Pulled {} -> {}".format(remote, local))
+        if ctx.dry_run:
+            ctx.adb.run(builders.build_pull(remote, local), serial=serial)
+            ctx.out("Dry run: would pull {} -> {}".format(remote, local))
+        else:
+            ctx.adb.run(builders.build_pull(remote, local), serial=serial)
+            ctx.out("Pulled {} -> {}".format(remote, local))
     return 0

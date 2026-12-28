@@ -6,6 +6,7 @@ are connected and no -s flag is present, fuzzy-pick a device first.
 
 import argparse
 
+from ..discovery.safety import format_array, format_command
 from ..parsers.devices import format_devices
 
 
@@ -26,6 +27,11 @@ def _raw(ctx, args):
     adb_args = list(args.adb_args)
     if not adb_args:
         ctx.adb.run([], capture=False)
+        return 0
+    if ctx.dry_run:
+        ctx.out("Command: {}".format(format_command(adb_args)))
+        ctx.out("Argument array: {}".format(format_array(adb_args)))
+        ctx.out("Dry run: command not executed.")
         return 0
     if "-s" in adb_args:
         result = ctx.adb.run(adb_args, capture=False, check=False)

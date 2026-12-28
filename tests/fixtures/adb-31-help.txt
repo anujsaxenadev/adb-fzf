@@ -1,0 +1,46 @@
+Android Debug Bridge version 1.0.41
+Version 31.0.3-7562133
+Installed as /usr/local/bin/adb
+
+global options:
+ -a                       listen on all network interfaces, not just localhost
+ -d                       use USB device (error if multiple devices connected)
+ -e                       use TCP/IP device (error if multiple TCP/IP devices available)
+ -s SERIAL                use device with given serial (overrides $ANDROID_SERIAL)
+ -t ID                    use device with given transport id
+ -H                       name of adb server host [default=localhost]
+ -P                       port of adb server [default=5037]
+
+general commands:
+ devices [-l]             list connected devices (-l for long output)
+ help                     show this help message
+ version                  show version num
+
+networking:
+ connect HOST[:PORT]      connect to a device via TCP/IP [default port=5555]
+ disconnect [HOST[:PORT]]
+     disconnect from given TCP/IP device [default port=5555], or all
+ forward --list           list all forward socket connections
+ forward [--no-rebind] LOCAL REMOTE
+     forward socket connection using:
+       tcp:<port> (<local> may be "tcp:0" to pick any open port)
+       localabstract:<unix domain socket name>
+
+file transfer:
+ push [--sync] LOCAL... REMOTE
+     copy local files/directories to device
+     --sync: only push files that have different timestamps on the host than the device
+
+shell:
+ shell [COMMAND...]
+     run remote shell command (interactive shell if no command given)
+
+app installation (see also `adb shell cmd package help`):
+ install [-lrtsdg] PACKAGE
+     push a single package to the device and install it
+     -r: replace existing application
+     -t: allow test packages
+     -d: allow version code downgrade (debuggable packages only)
+     -g: grant all runtime permissions
+ uninstall [-k] PACKAGE
+     remove this app package from the device

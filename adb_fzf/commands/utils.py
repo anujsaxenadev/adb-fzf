@@ -52,6 +52,9 @@ def _toggle_wanted(ctx, state, current_on):
 
 def _layout_bounds(ctx, args):
     serial = ctx.resolve_device()
+    if not ctx.confirm_destructive("change the layout bounds setting"):
+        ctx.out("Cancelled.")
+        return 1
     current = _is_on(
         ctx.adb.run(builders.build_getprop("debug.layout"), serial=serial).stdout
     )
@@ -64,6 +67,9 @@ def _layout_bounds(ctx, args):
 
 def _animations(ctx, args):
     serial = ctx.resolve_device()
+    if not ctx.confirm_destructive("change system animation settings"):
+        ctx.out("Cancelled.")
+        return 1
     names = builders.ANIMATION_SETTINGS
     values = [
         ctx.adb.run(builders.build_setting_get(name), serial=serial).stdout.strip()
@@ -79,6 +85,9 @@ def _animations(ctx, args):
 
 def _wifi(ctx, args):
     serial = ctx.resolve_device()
+    if not ctx.confirm_destructive("change the Wi-Fi state"):
+        ctx.out("Cancelled.")
+        return 1
     current = _is_on(
         ctx.adb.run(builders.build_setting_get("wifi_on"), serial=serial).stdout
     )
@@ -90,6 +99,9 @@ def _wifi(ctx, args):
 
 def _airplane(ctx, args):
     serial = ctx.resolve_device()
+    if not ctx.confirm_destructive("change airplane mode"):
+        ctx.out("Cancelled.")
+        return 1
     current = _is_on(
         ctx.adb.run(builders.build_setting_get("airplane_mode_on"), serial=serial).stdout
     )
@@ -100,6 +112,9 @@ def _airplane(ctx, args):
 
 
 def _dark_mode(ctx, args):
+    if not ctx.confirm_destructive("change the dark mode setting"):
+        ctx.out("Cancelled.")
+        return 1
     serial = ctx.resolve_device()
     mode = args.state
     if mode == "toggle":
@@ -117,6 +132,9 @@ def _dark_mode(ctx, args):
 
 def _copy(ctx, args):
     text = " ".join(args.text)
+    if ctx.dry_run:
+        ctx.out("Dry run: clipboard not changed.")
+        return 0
     if ctx.clipboard is None:
         raise UsageError("Clipboard is not configured.")
     ctx.clipboard.copy(text)

@@ -142,6 +142,11 @@ def _choose_numbered(items, labels, prompt, input_fn, out):
         out("Invalid choice: {}".format(answer))
 
 
+def choose_numbered(items, labels, prompt, input_fn, out):
+    """Public numbered picker used by the default menu."""
+    return _choose_numbered(items, labels, prompt, input_fn, out)
+
+
 class Menu:
     def __init__(self, parser):
         self.groups = collect_menu(parser)

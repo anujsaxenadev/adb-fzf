@@ -32,7 +32,8 @@ def _mirror(ctx, args):
         raise UsageError("--bit-rate must not be empty.")
     player_cmd = VideoPlayer().command(args.player)
     serial = ctx.resolve_device()
-    ctx.out("Mirroring {} live. Close the player or press Ctrl+C to stop.".format(serial))
+    if not ctx.dry_run:
+        ctx.out("Mirroring {} live. Close the player or press Ctrl+C to stop.".format(serial))
     result = ctx.adb.stream(
         builders.build_screenrecord_stream(bit_rate), player_cmd, serial=serial
     )

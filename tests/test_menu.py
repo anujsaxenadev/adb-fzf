@@ -46,7 +46,10 @@ class MenuTests(unittest.TestCase):
         groups = collect_menu(self.parser)
         self.assertEqual(
             [group.name for group in groups],
-            ["device", "app", "debug", "file", "util", "mirror", "raw"],
+            [
+                "device", "app", "debug", "file", "util", "mirror",
+                "explore", "discover", "raw",
+            ],
         )
         for group in groups:
             self.assertTrue(group.actions, group.name)

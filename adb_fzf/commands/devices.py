@@ -81,6 +81,9 @@ def _list(ctx, args):
 
 def _pick(ctx, args):
     devices = ctx.adb.devices()
+    if ctx.dry_run:
+        ctx.out("Dry run: active device not changed.")
+        return 0
     if not devices:
         raise AdbError(
             "No devices connected.",
@@ -94,6 +97,9 @@ def _pick(ctx, args):
 
 
 def _use(ctx, args):
+    if ctx.dry_run:
+        ctx.out("Dry run: would set active device to {}.".format(args.serial))
+        return 0
     ctx.state.set_active_device(args.serial)
     ctx.out("Active device: {}".format(args.serial))
     return 0
@@ -157,6 +163,11 @@ def _disconnect(ctx, args):
 
 def _mode(ctx, args):
     serial = ctx.resolve_device()
+    if not ctx.confirm_destructive(
+        "switch {} to {} mode".format(serial, args.mode.upper())
+    ):
+        ctx.out("Cancelled.")
+        return 1
     if args.mode == "usb":
         ctx.adb.run(builders.build_usb(), serial=serial)
         ctx.out("Switched {} to USB mode.".format(serial))
